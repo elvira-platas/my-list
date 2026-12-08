@@ -68,6 +68,19 @@ int main(int argc, char **argv)
         auto *first = dynamic_cast<TaskRow *>(list->itemWidget(list->item(0)));
         auto *last = dynamic_cast<TaskRow *>(list->itemWidget(list->item(2)));
         check(first->checkBox->isChecked() && last->checkBox->isChecked(), "restore completion");
+        const QRect completionArea = first->checkBox->rect();
+        const QPoint completionCenter = completionArea.center();
+        for (const QPoint point : {completionCenter, QPoint(2, completionCenter.y()),
+                                   QPoint(completionArea.right() - 2, completionCenter.y()),
+                                   QPoint(completionCenter.x(), 2),
+                                   QPoint(completionCenter.x(), completionArea.bottom() - 2)}) {
+            QTest::mouseClick(first->checkBox, Qt::LeftButton, Qt::NoModifier, point);
+            check(!first->checkBox->isChecked(), "full completion target accepts clicks");
+            check(!QJsonDocument::fromJson(read()).array().at(0).toObject().value("done").toBool(),
+                  "completion from the padded target is saved");
+            QTest::mouseClick(first->checkBox, Qt::LeftButton, Qt::NoModifier, point);
+            check(first->checkBox->isChecked(), "full completion target accepts repeat clicks");
+        }
         QAction *transparent = nullptr;
         for (auto *box : window.findChildren<QAction *>())
             if (box->text() == "Transparent background") transparent = box;

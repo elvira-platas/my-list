@@ -171,6 +171,24 @@ private:
     bool dragging = false;
 };
 
+class TaskCheckBox : public QCheckBox
+{
+public:
+    explicit TaskCheckBox(QWidget *parent = nullptr)
+        : QCheckBox(parent)
+    {
+        setObjectName(QStringLiteral("taskCompletion"));
+        setFixedSize(44, 44);
+    }
+
+protected:
+    bool hitButton(const QPoint &position) const override
+    {
+        // Match the full hover area for a head-controlled pointer.
+        return rect().contains(position);
+    }
+};
+
 class TaskRow : public QWidget
 {
 public:
@@ -188,11 +206,8 @@ public:
         focusButton->setToolTip(QStringLiteral("Work on this task now"));
         focusButton->setAccessibleName(QStringLiteral("Current task"));
 
-        checkBox = new QCheckBox(this);
+        checkBox = new TaskCheckBox(this);
         checkBox->setToolTip(QStringLiteral("Mark as completed"));
-        // Keep the checkbox visually compact, while leaving a little extra
-        // room around it for a head-controlled pointer to target.
-        checkBox->setMinimumSize(44, 44);
 
         dragHandle = new DragHandle(this);
 
@@ -545,10 +560,16 @@ public:
         connect(deleteShortcut, &QShortcut::activated, this, [this] { removeCurrentTask(); });
         qApp->installEventFilter(this);
         loadTasks();
+#ifdef MY_LIST_STABLE
         const QSize savedSize = QSettings().value(QStringLiteral("windowSize"), QSize(620, 700)).toSize();
         if (savedSize.isValid() && !savedSize.isEmpty()) {
             resize(savedSize.expandedTo(minimumSize()));
         }
+#else
+        const QSize minimumOpeningSize(1149, 800);
+        const QSize savedSize = QSettings().value(QStringLiteral("windowSize"), minimumOpeningSize).toSize();
+        resize(savedSize.expandedTo(minimumOpeningSize).expandedTo(minimumSize()));
+#endif
     }
 
     ~TodoWindow() override
@@ -1033,8 +1054,8 @@ private:
             : (clear ? QColor(20, 21, 23) : QColor(32, 33, 36));
         settingsMenu->surface = menuBackground;
         settingsMenu->update();
-        const QColor menuHover = useSystem ? palette.color(QPalette::Highlight) : QColor(87, 43, 67);
-        const QColor menuHoverText = useSystem ? palette.color(QPalette::HighlightedText) : QColor(Qt::white);
+        const QColor menuHover(QStringLiteral("#ff00ff"));
+        const QColor menuHoverText(QStringLiteral("#140014"));
         settingsMenu->setStyleSheet(QStringLiteral(
             "QWidget#settingsPanel QLabel { color: %2; background: transparent; font-size: 18px; }"
             "QWidget#settingsPanel QToolButton { color: %2; background: transparent; border: 1px solid transparent; border-radius: 7px; font-size: 24px; }"
@@ -1043,7 +1064,7 @@ private:
             "QWidget#settingsPanel QCheckBox { font-size: 18px; padding: 4px 8px; color: %2; background: transparent; border-radius: 8px; spacing: 16px; }"
             "QWidget#settingsPanel QCheckBox:hover { background-color: %3; color: %4; }"
             "QWidget#settingsPanel QCheckBox::indicator { width: 24px; height: 24px; border: 2px solid %2; border-radius: 5px; background-color: %1; }"
-            "QWidget#settingsPanel QCheckBox::indicator:checked { border-color: #ff4f9a; image: url(:/icons/checkmark.svg); }"
+            "QWidget#settingsPanel QCheckBox::indicator:checked { border-color: #ff00ff; image: url(:/icons/checkmark.svg); }"
             "QWidget#settingsPanel QCheckBox::indicator:unchecked { image: none; }"
         ).arg(menuBackground.name(), textColor.name(), menuHover.name(), menuHoverText.name()));
         const QColor baseColor = useSystem ? palette.color(QPalette::Base) : QColor(14, 15, 17);
@@ -1078,34 +1099,37 @@ private:
             "QListWidget#taskList { background: transparent; }"
             "QListWidget#taskList::item { background: %2; border-radius: 10px; }"
             "QWidget#taskRow { border: 2px solid transparent; border-radius: 10px; }"
-            "QWidget#taskRow[inProgress=\"true\"] { border: 2px solid #ff4f9a; background: rgba(255, 79, 154, 35); }"
+            "QWidget#taskRow[inProgress=\"true\"] { border: 2px solid #ff00ff; background: rgba(255, 0, 255, 48); }"
             "QToolButton#taskFocus { padding: 0px; font-size: 20px; }"
-            "QToolButton#taskFocus:checked { color: #ff4f9a; border-color: transparent; }"
+            "QToolButton#taskFocus:checked { color: #ff00ff; background: transparent; border-color: transparent; }"
+            "QToolButton#taskFocus:checked:hover { color: #140014; background: #ff00ff; }"
             "QToolButton#taskFocus:disabled { color: %4; border-color: transparent; }"
-            "QTextEdit { color: %3; background: transparent; font-size: 16pt; }"
+            "QTextEdit { color: %3; background: transparent; font-size: 16pt; selection-background-color: #ff00ff; selection-color: #140014; }"
             "QCheckBox { color: %3; border-radius: 8px; }"
-            "QCheckBox:hover { background: rgba(255, 79, 154, 45); }"
+            "QCheckBox:hover { background: rgba(255, 0, 255, 90); }"
             "QToolButton, QSpinBox { color: %3; background: %5; border: 1px solid transparent; border-radius: 7px; padding: 4px 8px; }"
             "QToolButton#appearanceSettings { font-size: 24px; padding: 0px; }"
             "QToolButton#appearanceSettings::menu-indicator { image: none; }"
-            "QToolButton:checked { background: rgba(255, 79, 154, 55); border: 1px solid transparent; }"
+            "QToolButton:checked { color: #140014; background: #ff00ff; border: 1px solid #ff00ff; }"
             "QToolButton#compactMode { border: 1px solid transparent; }"
-            "QToolButton:hover { background: rgba(255, 79, 154, 75); border: 1px solid transparent; }"
+            "QToolButton:hover { color: #140014; background: #ff00ff; border: 1px solid #ff00ff; }"
             "QLabel#dragHandle { color: %4; background: transparent; border-radius: 8px; font-size: 22px; }"
-            "QLabel#dragHandle:hover { color: %3; background: rgba(255, 79, 154, 100); }"
+            "QLabel#dragHandle:hover { color: #140014; background: #ff00ff; }"
             "QToolButton#taskRemove { color: %4; background: transparent; border: 1px solid transparent; border-radius: 8px; font-size: 22px; padding: 0px; }"
-            "QToolButton#taskRemove:hover { color: %3; background: rgba(255, 79, 154, 130); border: 1px solid transparent; }"
+            "QToolButton#taskRemove:hover { color: #140014; background: #ff00ff; border: 1px solid #ff00ff; }"
             "QSpinBox#fontSize { padding: 2px 36px 2px 8px; }"
+            "QSpinBox, QSpinBox QLineEdit { selection-background-color: #ff00ff; selection-color: #140014; }"
             "QSpinBox#fontSize::up-button, QSpinBox#fontSize::down-button { subcontrol-origin: border; width: 32px; border-left: 1px solid transparent; }"
             "QSpinBox#fontSize::up-button { subcontrol-position: top right; border-top-right-radius: 7px; }"
             "QSpinBox#fontSize::up-arrow { image: url(%8); width: 18px; height: 12px; }"
             "QSpinBox#fontSize::down-button { subcontrol-position: bottom right; border-bottom-right-radius: 7px; }"
             "QSpinBox#fontSize::down-arrow { image: url(%9); width: 18px; height: 12px; }"
-            "QSpinBox#fontSize::up-button:hover, QSpinBox#fontSize::down-button:hover { background: rgba(255, 79, 154, 130); border-left: 1px solid transparent; }"
+            "QSpinBox#fontSize::up-button:hover, QSpinBox#fontSize::down-button:hover { background: #ff00ff; border-left: 1px solid transparent; }"
             "QCheckBox::indicator { width: 20px; height: 20px; border: 2px solid %6; border-radius: 5px; background: %7; }"
-            "QCheckBox::indicator:hover { border: 2px solid rgb(255, 79, 154); background: rgba(255, 79, 154, 130); }"
-            "QCheckBox::indicator:checked { border: 2px solid rgba(255, 79, 154, 220); background: transparent; image: url(:/icons/checkmark.svg); }"
-            "QCheckBox::indicator:checked:hover { border: 2px solid rgb(255, 79, 154); background: rgba(255, 79, 154, 130); image: url(:/icons/checkmark.svg); }"
+            "QCheckBox#taskCompletion::indicator { subcontrol-position: center; }"
+            "QCheckBox::indicator:hover { border: 2px solid #ff00ff; background: rgba(255, 0, 255, 90); }"
+            "QCheckBox::indicator:checked { border: 2px solid #ff00ff; background: transparent; image: url(:/icons/checkmark.svg); }"
+            "QCheckBox::indicator:checked:hover { border: 2px solid #ff00ff; background: rgba(255, 0, 255, 90); image: url(:/icons/checkmark.svg); }"
         );
         setStyleSheet(style.arg(panelBackground).arg(rowBackground).arg(text).arg(hint)
                           .arg(controlBackground).arg(border).arg(indicatorBackground)
