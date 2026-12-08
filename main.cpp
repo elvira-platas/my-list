@@ -42,6 +42,20 @@
 #include <QWindow>
 #include <cmath>
 
+static void configureApplication(QApplication &app)
+{
+    // Development builds must never open the everyday list by default.
+#ifdef MY_LIST_STABLE
+    app.setApplicationName(QStringLiteral("writer-todo"));
+    app.setApplicationDisplayName(QStringLiteral("My List"));
+#else
+    app.setApplicationName(QStringLiteral("writer-todo-lab"));
+    app.setApplicationDisplayName(QStringLiteral("My List Lab"));
+#endif
+    app.setOrganizationName(QStringLiteral("Elvira"));
+    app.setDesktopFileName(app.applicationName());
+}
+
 // Settings are part of the application surface, not a separate compositor popup.
 class SettingsPanel : public QWidget
 {
@@ -274,7 +288,7 @@ class TodoWindow : public QMainWindow
 public:
     TodoWindow()
     {
-        setWindowTitle(QStringLiteral("My List"));
+        setWindowTitle(QApplication::applicationDisplayName());
         resize(620, 700);
         setMinimumSize(420, 320);
         setAttribute(Qt::WA_TranslucentBackground);
@@ -327,6 +341,16 @@ public:
             settingsMenu->setFocus();
         });
         heading->insertWidget(2, settingsButton);
+
+#ifndef MY_LIST_STABLE
+        auto *labBadge = new QLabel(QStringLiteral("LAB"), panel);
+        labBadge->setObjectName(QStringLiteral("labBadge"));
+        labBadge->setAccessibleName(QStringLiteral("My List Lab — experimental list"));
+        labBadge->setStyleSheet(QStringLiteral(
+            "color: #ffcf70; background: #40301a; border-radius: 6px;"
+            "padding: 4px 8px; font-size: 14px; font-weight: bold;"));
+        heading->insertWidget(1, labBadge);
+#endif
 
         transparent = settingsMenu->addToggle(QStringLiteral("Transparent background"));
         transparent->setCheckable(true);
@@ -1121,13 +1145,11 @@ private:
 int main(int argc, char *argv[])
 {
     QApplication app(argc, argv);
-    app.setApplicationName(QStringLiteral("writer-todo"));
-    app.setApplicationDisplayName(QStringLiteral("My List"));
-    app.setOrganizationName(QStringLiteral("Elvira"));
+    configureApplication(app);
 
     const QString dataDirectory = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
     if (!QDir().mkpath(dataDirectory)) {
-        QMessageBox::critical(nullptr, QStringLiteral("My List"),
+        QMessageBox::critical(nullptr, app.applicationDisplayName(),
                               QStringLiteral("Could not create the task data folder."));
         return 1;
     }
@@ -1136,10 +1158,11 @@ int main(int argc, char *argv[])
     instanceLock.setStaleLockTime(0);
     if (!instanceLock.tryLock(0)) {
         if (instanceLock.error() == QLockFile::LockFailedError) {
-            qWarning("My List is already running; leaving its tasks unchanged.");
+            qWarning("%s is already running; leaving its tasks unchanged.",
+                     qPrintable(app.applicationDisplayName()));
             return 0;
         }
-        QMessageBox::critical(nullptr, QStringLiteral("My List"),
+        QMessageBox::critical(nullptr, app.applicationDisplayName(),
                               QStringLiteral("Could not lock the task data folder. Check its permissions."));
         return 1;
     }

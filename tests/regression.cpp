@@ -17,10 +17,31 @@ int main(int argc, char **argv)
     qputenv("XDG_DATA_HOME", sandbox.path().toUtf8());
     qputenv("XDG_CONFIG_HOME", sandbox.path().toUtf8());
     QApplication app(argc, argv);
-    app.setApplicationName("writer-todo-test");
-    app.setOrganizationName("Regression");
+    configureApplication(app);
+#ifdef MY_LIST_STABLE
+    const QString expectedName = QStringLiteral("writer-todo");
+    const QString otherName = QStringLiteral("writer-todo-lab");
+    const QString expectedTitle = QStringLiteral("My List");
+#else
+    const QString expectedName = QStringLiteral("writer-todo-lab");
+    const QString otherName = QStringLiteral("writer-todo");
+    const QString expectedTitle = QStringLiteral("My List Lab");
+#endif
+    check(app.applicationName() == expectedName, "correct application identity");
+    check(app.desktopFileName() == expectedName, "separate desktop identity");
     const QString path = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + "/tasks.json";
+    check(path == sandbox.path() + "/Elvira/" + expectedName + "/tasks.json", "isolated task path");
+    check(QSettings().fileName() == sandbox.path() + "/Elvira/" + expectedName + ".conf", "isolated settings path");
     QDir().mkpath(QFileInfo(path).absolutePath());
+    const QString otherPath = sandbox.path() + "/Elvira/" + otherName + "/tasks.json";
+    const QString otherSettingsPath = sandbox.path() + "/Elvira/" + otherName + ".conf";
+    QDir().mkpath(QFileInfo(otherPath).absolutePath());
+    const QByteArray otherTasks = R"([{"html":"Keep the other list intact","done":true}])";
+    const QByteArray otherSettings = "[General]\nrowOpacity=19\ndefaultTaskSize=31\n";
+    for (const auto &fixture : {qMakePair(otherPath, otherTasks), qMakePair(otherSettingsPath, otherSettings)}) {
+        QFile file(fixture.first);
+        check(file.open(QIODevice::WriteOnly) && file.write(fixture.second) == fixture.second.size(), "write other profile fixture");
+    }
     const QByteArray original = R"([{"html":"First","done":true},{"html":"Second","done":false},{"html":"Third","done":true}])";
     auto write = [&](const QByteArray &data) { QFile f(path); check(f.open(QIODevice::WriteOnly), "open fixture"); f.write(data); };
     auto read = [&] { QFile f(path); check(f.open(QIODevice::ReadOnly), "read fixture"); return f.readAll(); };
@@ -30,6 +51,17 @@ int main(int argc, char **argv)
         window.show();
         window.activateWindow();
         QTest::qWait(50);
+        check(window.windowTitle() == expectedTitle, "profile is clear in the window title");
+#ifdef MY_LIST_STABLE
+        check(!window.findChild<QLabel *>("labBadge"), "everyday window has no lab badge");
+#else
+        auto *badge = window.findChild<QLabel *>("labBadge");
+        check(badge && badge->isVisible(), "lab badge is visible");
+        auto *compact = window.findChild<QToolButton *>("compactMode");
+        compact->setChecked(true);
+        check(badge->isVisible(), "lab badge remains visible in compact mode");
+        compact->setChecked(false);
+#endif
         auto *list = window.findChild<QListWidget *>("taskList");
         check(list && list->count() == 3, "restore every task");
         check(read() == original, "loading completed tasks must not write file");
@@ -345,5 +377,11 @@ int main(int argc, char **argv)
         window.close();
     }
     check(read() == "broken JSON", "preserve unreadable file");
+    QSettings().sync();
+    for (const auto &fixture : {qMakePair(otherPath, otherTasks), qMakePair(otherSettingsPath, otherSettings)}) {
+        QFile file(fixture.first);
+        check(file.open(QIODevice::ReadOnly) && file.readAll() == fixture.second,
+              "editing and changing settings never modifies the other profile");
+    }
     qInfo("All regression checks passed");
 }

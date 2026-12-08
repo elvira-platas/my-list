@@ -10,11 +10,26 @@ Desktop screenshot on KDE Plasma with a demo list.
 
 Requires Qt 6 development packages (Widgets and qmake), a C++17 compiler, and Make.
 
+Builds default to **My List Lab**, with its own tasks, settings and a **LAB** badge. It can run alongside the everyday **My List**. Tasks are not synchronized between them.
+
 ```sh
-qmake6 writer-todo.pro
+mkdir -p build/lab
+cd build/lab
+qmake6 ../../writer-todo.pro
 make -j2
-./writer-todo
+./writer-todo-lab
 ```
+
+To build the everyday version separately, start from the project root:
+
+```sh
+mkdir -p build/stable
+cd build/stable
+qmake6 ../../writer-todo.pro CONFIG+=stable
+make -j2
+```
+
+The everyday profile keeps the existing `writer-todo` tasks and settings. Keep its installed executable outside the source folder, and update it separately after testing and backing up its data.
 
 ## Use
 
@@ -29,17 +44,23 @@ Drag the dotted handle to reorder tasks. Keyboard shortcuts: `Ctrl+N` adds, `Ctr
 
 ## Checks
 
-Requires Qt Test. From a separate build directory:
+Requires Qt Test. From the project root, check Lab:
 
 ```sh
-qmake6 /path/to/my-list/tests/regression.pro
+mkdir -p build/tests-lab
+cd build/tests-lab
+qmake6 ../../tests/regression.pro
 make -j2
 QT_QPA_PLATFORM=offscreen ./regression
 ```
 
-Checks use temporary task data and settings.
+Repeat in `build/tests-stable`, adding `CONFIG+=stable` to the qmake command, to check the everyday profile. Checks use temporary task data and settings and verify that changes leave the other profile's files intact.
 
-To check repeat launches and recovery after a stopped process, run `python3 tests/single_instance.py ./writer-todo` from the project directory after building the app.
+After building both apps, check simultaneous use, repeat launches and crash recovery from the project root:
+
+```sh
+python3 tests/single_instance.py build/lab/writer-todo-lab build/stable/writer-todo
+```
 
 ## How it was made
 
