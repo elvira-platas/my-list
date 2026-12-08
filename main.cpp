@@ -560,16 +560,9 @@ public:
         connect(deleteShortcut, &QShortcut::activated, this, [this] { removeCurrentTask(); });
         qApp->installEventFilter(this);
         loadTasks();
-#ifdef MY_LIST_STABLE
-        const QSize savedSize = QSettings().value(QStringLiteral("windowSize"), QSize(620, 700)).toSize();
-        if (savedSize.isValid() && !savedSize.isEmpty()) {
-            resize(savedSize.expandedTo(minimumSize()));
-        }
-#else
         const QSize minimumOpeningSize(1149, 800);
         const QSize savedSize = QSettings().value(QStringLiteral("windowSize"), minimumOpeningSize).toSize();
         resize(savedSize.expandedTo(minimumOpeningSize).expandedTo(minimumSize()));
-#endif
     }
 
     ~TodoWindow() override

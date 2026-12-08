@@ -12,7 +12,7 @@ Requires Qt 6 development packages (Widgets and qmake), a C++17 compiler, and Ma
 
 Builds default to **My List Lab**, with its own tasks, settings and a **LAB** badge. It can run alongside the everyday **My List**. Tasks are not synchronized between them.
 
-Lab uses bright fuchsia accents and opens at no less than 1149 × 800 pixels, including with an empty list. Larger saved window dimensions are restored.
+Both builds use bright fuchsia accents and open at no less than 1149 × 800 pixels, including with an empty list. Larger saved window dimensions are restored.
 
 ```sh
 mkdir -p build/lab
